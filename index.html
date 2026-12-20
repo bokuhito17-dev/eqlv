@@ -68,6 +68,33 @@
     .video-form button:hover {
       background-color: #c2185b;
     }
+
+    .preset-form {
+      width: 100%;
+      max-width: 800px;
+      display: flex;
+      gap: 8px;
+      margin: 8px 0 4px;
+    }
+    .preset-form select {
+      flex: 1;
+      min-width: 0;
+      box-sizing: border-box;
+      padding: 12px;
+      border: 1px solid #555;
+      border-radius: 8px;
+      background: #242424;
+      color: #fff;
+      font-size: 14px;
+    }
+    .preset-label {
+      width: 100%;
+      max-width: 800px;
+      margin: 8px 0 0;
+      color: #bdbdbd;
+      font-size: 13px;
+    }
+
     #player-status {
       width: 100%;
       max-width: 800px;
@@ -99,6 +126,28 @@
       allowfullscreen
       referrerpolicy="strict-origin-when-cross-origin">
     </iframe>
+  </div>
+
+  <label class="preset-label" for="preset-video">柏木のコール動画から選択</label>
+  <div class="preset-form">
+    <select id="preset-video" aria-label="登録済みコール動画">
+      <option value="">曲を選択してください</option>
+      <option value="a2hnTshQEYQ">とくべチュ、して</option>
+      <option value="7X40Hymjhrk">探せ ダイヤモンドリリー</option>
+      <option value="_JDQHbqWOsk">青春“サブリミナル”</option>
+      <option value="WVXREtf6Ndg">内緒バナシ</option>
+      <option value="4K047zyFNvw">夏祭り恋慕う</option>
+      <option value="ymvzclgF0V0">絶対アイドル辞めないで</option>
+      <option value="4XQh3_kXHuY">＝LOVE</option>
+      <option value="HfI-rdrUVU8">部活中に目が合うなって思ってたんだ</option>
+      <option value="4L-2Dp3eIhk">この空がトリガー</option>
+      <option value="b5ngrti9FgA">ようこそ！イコラブ沼</option>
+      <option value="RqiUjIPLcvY">木漏れ日メゾフォルテ</option>
+      <option value="M3kRk68WTXU">アイカツハッピーエンド</option>
+      <option value="o9T6P2hkNsk">樹愛羅、助けに来たぞ</option>
+      <option value="IA0XI8Nfbgo">ウィークエンドシトロン</option>
+      <option value="at9DakuhD_k">ドライブ デート 都内</option>
+    </select>
   </div>
 
   <form class="video-form" id="video-form">
@@ -194,6 +243,14 @@
 
       playVideo(videoId);
     }
+
+    // 登録済みコール動画は、曲を選ぶとそのままプレーヤーで再生する
+    document.getElementById("preset-video").addEventListener("change", function () {
+      const videoId = this.value;
+      if (!videoId) return;
+      document.getElementById("video-url").value = videoId;
+      playVideo(videoId);
+    });
 
     document.getElementById("video-form").addEventListener("submit", function (event) {
       event.preventDefault();
