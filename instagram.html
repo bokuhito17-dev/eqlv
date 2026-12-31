@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Instagramプレーヤー | eqlv</title>
+  <style>
+    :root { color-scheme: dark; --bg:#121212; --panel:#242424; --line:#444; --text:#fff; --muted:#bdbdbd; --accent:#e91e63; }
+    * { box-sizing:border-box; }
+    body { margin:0; padding:16px; background:var(--bg); color:var(--text); font-family:system-ui,sans-serif; display:flex; flex-direction:column; align-items:center; }
+    main { width:100%; max-width:900px; }
+    h1 { font-size:22px; margin:8px 0 6px; }
+    .sub { color:var(--muted); font-size:13px; margin:0 0 18px; }
+    a { color:#ff80ab; }
+    .nav { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:18px; }
+    .nav a { display:inline-block; padding:9px 13px; border:1px solid var(--line); border-radius:9px; text-decoration:none; color:var(--text); }
+    .nav a[aria-current="page"] { border-color:var(--accent); background:#3a1827; }
+    .section-title { font-size:15px; color:var(--muted); margin:18px 0 9px; }
+    .accounts { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+    button, input { font:inherit; }
+    button { cursor:pointer; }
+    .account { border:1px solid var(--line); border-radius:999px; padding:9px 13px; color:var(--text); background:var(--panel); }
+    .account[aria-pressed="true"] { border-color:var(--accent); background:#4a1930; }
+    .profile { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px; border:1px solid var(--line); border-radius:12px; background:#1b1b1b; margin-bottom:14px; }
+    .profile strong { display:block; }
+    .profile a { font-size:13px; white-space:nowrap; }
+    .register, .player-panel, .post-list { border:1px solid var(--line); border-radius:12px; background:#1b1b1b; padding:14px; margin:12px 0; }
+    .register h2, .player-panel h2, .post-list h2 { font-size:16px; margin:0 0 10px; }
+    .register p, .hint { color:var(--muted); font-size:13px; line-height:1.6; }
+    .form-row { display:flex; gap:8px; }
+    input { min-width:0; flex:1; padding:11px; border:1px solid #555; border-radius:8px; color:#fff; background:var(--panel); }
+    .primary { border:1px solid var(--accent); background:var(--accent); color:#fff; padding:10px 15px; border-radius:8px; white-space:nowrap; }
+    .secondary { border:1px solid var(--line); background:var(--panel); color:#fff; padding:7px 10px; border-radius:8px; }
+    .posts { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:10px; }
+    .post { min-width:0; border:1px solid var(--line); border-radius:10px; padding:12px; background:#242424; }
+    .post-title { font-weight:600; overflow-wrap:anywhere; margin-bottom:7px; }
+    .post-url { display:block; color:var(--muted); font-size:12px; overflow-wrap:anywhere; margin-bottom:10px; }
+    .post-actions { display:flex; gap:8px; }
+    .empty { color:var(--muted); padding:16px 4px; line-height:1.7; }
+    .embed-wrap { width:100%; display:flex; justify-content:center; min-height:160px; }
+    .embed-wrap blockquote { margin:0 auto !important; }
+    #player-status { color:var(--muted); font-size:13px; min-height:1.5em; }
+    @media(max-width:520px) { body { padding:12px; } .form-row { flex-direction:column; } .primary { width:100%; } .profile { align-items:flex-start; flex-direction:column; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Instagramプレーヤー</h1>
+  <p class="sub">＝LOVE公式・メンバーの公開動画投稿をまとめて楽しむプレーヤー</p>
+  <nav class="nav" aria-label="プレーヤー切り替え">
+    <a href="index.html">YouTube</a>
+    <a href="instagram.html" aria-current="page">Instagram</a>
+  </nav>
+
+  <p class="section-title">アカウントを選択</p>
+  <div class="accounts" id="accounts" aria-label="Instagramアカウント"></div>
+  <section class="profile">
+    <div><strong id="account-name">＝LOVE公式</strong><span class="hint" id="account-handle">@equal_love.official</span></div>
+    <a id="profile-link" href="https://www.instagram.com/equal_love.official/" target="_blank" rel="noopener noreferrer">Instagramプロフィール ↗</a>
+  </section>
+
+  <section class="player-panel">
+    <h2>再生プレーヤー</h2>
+    <div class="embed-wrap" id="embed-wrap"><p class="empty">下の投稿一覧から動画を選択してください。</p></div>
+    <p id="player-status" role="status" aria-live="polite">再生する投稿を選ぶと、ここに表示されます。</p>
+  </section>
+
+  <section class="post-list">
+    <h2 id="post-list-title">＝LOVE公式の登録済み投稿</h2>
+    <div class="posts" id="posts"></div>
+  </section>
+
+  <section class="register">
+    <h2>このアカウントの投稿を登録</h2>
+    <p>公開されているInstagramの投稿・リールのURLを登録できます。登録内容はこのブラウザー内に保存されます（別の端末とは同期されません）。非公開投稿や閲覧できない投稿は表示できません。</p>
+    <form id="register-form">
+      <div class="form-row">
+        <input id="post-title" type="text" maxlength="80" placeholder="投稿のタイトル（任意）" aria-label="投稿のタイトル">
+        <input id="post-url" type="url" inputmode="url" placeholder="Instagramの投稿URL" aria-label="Instagramの投稿URL" required>
+        <button class="primary" type="submit">登録</button>
+      </div>
+    </form>
+    <p class="hint">URLは instagram.com/p/... または instagram.com/reel/... の形式に対応しています。</p>
+  </section>
+  <p class="hint">このページはInstagramの公開投稿を公式の埋め込み表示で再生します。アカウントの投稿を自動収集する機能は、次の開発段階で公式APIの対応範囲を確認して追加します。</p>
+</main>
+
+<script async src="https://www.instagram.com/embed.js"></script>
+<script>
+  const ACCOUNTS = [
+    { id: "official", name: "＝LOVE公式", handle: "equal_love.official" },
+    { id: "otani", name: "大谷映美里", handle: "otani_emiri" },
+    { id: "oba", name: "大場花菜", handle: "oba_hana_" },
+    { id: "otoshima", name: "音嶋莉沙", handle: "otoshima_risa" },
+    { id: "saito", name: "齋藤樹愛羅", handle: "saito_kiara_" },
+    { id: "sasaki", name: "佐々木舞香", handle: "maika_sasaki_" },
+    { id: "takamatsu", name: "髙松瞳", handle: "takamatsu__hitomi" },
+    { id: "takiwaki", name: "瀧脇笙古", handle: "takiwaki_shoko_" },
+    { id: "noguchi", name: "野口衣織", handle: "noguchi_iori_" },
+    { id: "morohashi", name: "諸橋沙夏", handle: "morohashi_sana" },
+    { id: "yamamoto", name: "山本杏奈", handle: "yamamoto_anna_" }
+  ];
+  const STORAGE_KEY = "eqlvInstagramPostsV1";
+  let selectedAccount = "official";
+  let selectedPostId = null;
+
+  function loadPosts() {
+    try {
+      const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+      return value && typeof value === "object" ? value : {};
+    } catch { return {}; }
+  }
+  function savePosts(posts) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(posts));
+  }
+  function currentAccount() {
+    return ACCOUNTS.find(account => account.id === selectedAccount) || ACCOUNTS[0];
+  }
+  function extractInstagramPostUrl(raw) {
+    let url;
+    try { url = new URL(raw.trim()); } catch { return null; }
+    const host = url.hostname.toLowerCase().replace(/^www\./, "");
+    if (host !== "instagram.com") return null;
+    const parts = url.pathname.split("/").filter(Boolean);
+    if (parts.length < 2 || !["p", "reel", "tv"].includes(parts[0])) return null;
+    if (!/^[A-Za-z0-9_-]+$/.test(parts[1])) return null;
+    return "https://www.instagram.com/" + parts[0] + "/" + parts[1] + "/";
+  }
+  function renderAccounts() {
+    const root = document.getElementById("accounts");
+    root.replaceChildren();
+    ACCOUNTS.forEach(account => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "account";
+      button.textContent = account.name;
+      button.setAttribute("aria-pressed", String(account.id === selectedAccount));
+      button.addEventListener("click", () => {
+        selectedAccount = account.id;
+        selectedPostId = null;
+        render();
+      });
+      root.append(button);
+    });
+  }
+  function renderPosts() {
+    const account = currentAccount();
+    const posts = loadPosts()[selectedAccount] || [];
+    document.getElementById("post-list-title").textContent = account.name + "の登録済み投稿";
+    const root = document.getElementById("posts");
+    root.replaceChildren();
+    if (!posts.length) {
+      const empty = document.createElement("p");
+      empty.className = "empty";
+      empty.textContent = "このアカウントにはまだ投稿が登録されていません。上の登録欄から公開投稿のURLを追加できます。";
+      root.append(empty);
+      return;
+    }
+    posts.forEach(post => {
+      const card = document.createElement("article");
+      card.className = "post";
+      const title = document.createElement("div");
+      title.className = "post-title";
+      title.textContent = post.title || "Instagram投稿";
+      const link = document.createElement("a");
+      link.className = "post-url";
+      link.href = post.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = post.url;
+      const actions = document.createElement("div");
+      actions.className = "post-actions";
+      const play = document.createElement("button");
+      play.type = "button";
+      play.className = "primary";
+      play.textContent = "プレーヤーで再生";
+      play.addEventListener("click", () => playPost(post));
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "secondary";
+      remove.textContent = "削除";
+      remove.addEventListener("click", () => {
+        if (!confirm("この投稿の登録を削除しますか？")) return;
+        const all = loadPosts();
+        all[selectedAccount] = (all[selectedAccount] || []).filter(item => item.id !== post.id);
+        savePosts(all);
+        if (selectedPostId === post.id) {
+          selectedPostId = null;
+          document.getElementById("embed-wrap").replaceChildren();
+          document.getElementById("player-status").textContent = "投稿の登録を削除しました。";
+        }
+        renderPosts();
+      });
+      actions.append(play, remove);
+      card.append(title, link, actions);
+      root.append(card);
+    });
+  }
+  function playPost(post) {
+    selectedPostId = post.id;
+    const wrap = document.getElementById("embed-wrap");
+    wrap.innerHTML = "";
+    const blockquote = document.createElement("blockquote");
+    blockquote.className = "instagram-media";
+    blockquote.setAttribute("data-instgrm-permalink", post.url);
+    blockquote.setAttribute("data-instgrm-version", "14");
+    blockquote.style.cssText = "background:#fff;border:0;border-radius:3px;margin:0 auto;max-width:540px;min-width:280px;padding:0;width:100%;";
+    wrap.append(blockquote);
+    document.getElementById("player-status").textContent = "Instagramの埋め込みプレーヤーを読み込んでいます。";
+    if (window.instgrm && window.instgrm.Embeds) {
+      window.instgrm.Embeds.process();
+    } else {
+      const script = document.querySelector('script[src="https://www.instagram.com/embed.js"]');
+      if (script) script.addEventListener("load", () => window.instgrm?.Embeds?.process(), { once: true });
+    }
+  }
+  function render() {
+    const account = currentAccount();
+    document.getElementById("account-name").textContent = account.name;
+    document.getElementById("account-handle").textContent = "@" + account.handle;
+    document.getElementById("profile-link").href = "https://www.instagram.com/" + account.handle + "/";
+    document.getElementById("embed-wrap").innerHTML = '<p class="empty">下の投稿一覧から動画を選択してください。</p>';
+    document.getElementById("player-status").textContent = "再生する投稿を選ぶと、ここに表示されます。";
+    renderAccounts();
+    renderPosts();
+  }
+  document.getElementById("register-form").addEventListener("submit", event => {
+    event.preventDefault();
+    const url = extractInstagramPostUrl(document.getElementById("post-url").value);
+    if (!url) {
+      document.getElementById("player-status").textContent = "Instagramの公開投稿URL（/p/ または /reel/）を確認してください。";
+      return;
+    }
+    const all = loadPosts();
+    const list = all[selectedAccount] || [];
+    if (list.some(post => post.url === url)) {
+      document.getElementById("player-status").textContent = "この投稿はすでに登録されています。";
+      return;
+    }
+    list.unshift({
+      id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()),
+      title: document.getElementById("post-title").value.trim(),
+      url
+    });
+    all[selectedAccount] = list;
+    savePosts(all);
+    event.target.reset();
+    renderPosts();
+    document.getElementById("player-status").textContent = "投稿を登録しました。";
+  });
+  render();
+</script>
+</body>
+</html>
