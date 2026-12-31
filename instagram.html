@@ -102,6 +102,7 @@
   ];
   let instagramEmbedPromise = null;
   let embedObserver = null;
+  let sharedPosts = {};
 
   function loadInstagramEmbedScript() {
     if (window.instgrm?.Embeds?.process) return Promise.resolve();
@@ -135,6 +136,29 @@
       const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
       return value && typeof value === "object" ? value : {};
     } catch { return {}; }
+  }
+
+  async function loadSharedPosts() {
+    try {
+      const response = await fetch("./instagram-posts.json", { cache: "no-store" });
+      if (!response.ok) throw new Error("投稿データを取得できませんでした。");
+      const data = await response.json();
+      sharedPosts = data && typeof data === "object" ? data : {};
+    } catch (error) {
+      sharedPosts = {};
+      console.warn("共通投稿データの読み込みに失敗しました。", error);
+    }
+  }
+
+  function getCurrentPosts() {
+    const local = loadPosts()[selectedAccount] || [];
+    const shared = Array.isArray(sharedPosts[selectedAccount]) ? sharedPosts[selectedAccount] : [];
+    const seen = new Set();
+    return [...shared, ...local].filter(post => {
+      if (!post || typeof post.url !== "string" || seen.has(post.url)) return false;
+      seen.add(post.url);
+      return true;
+    }).map(post => ({ ...post, source: shared.includes(post) ? "shared" : "local" }));
   }
   function savePosts(posts) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(posts));
@@ -171,7 +195,7 @@
   }
   function renderPosts() {
     const account = currentAccount();
-    const posts = loadPosts()[selectedAccount] || [];
+    const posts = getCurrentPosts();
     document.getElementById("post-list-title").textContent = account.name + "の登録済み投稿";
     const root = document.getElementById("posts");
     root.replaceChildren();
@@ -188,6 +212,9 @@
       const title = document.createElement("div");
       title.className = "post-title";
       title.textContent = post.title || "Instagram投稿";
+      const source = document.createElement("div");
+      source.className = "hint";
+      source.textContent = post.source === "shared" ? "共通登録" : "この端末のみ";
       const link = document.createElement("a");
       link.className = "post-url";
       link.href = post.url;
@@ -201,24 +228,27 @@
       play.className = "primary";
       play.textContent = "プレーヤーで再生";
       play.addEventListener("click", () => playPost(post));
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.className = "secondary";
-      remove.textContent = "削除";
-      remove.addEventListener("click", () => {
-        if (!confirm("この投稿の登録を削除しますか？")) return;
-        const all = loadPosts();
-        all[selectedAccount] = (all[selectedAccount] || []).filter(item => item.id !== post.id);
-        savePosts(all);
-        if (selectedPostId === post.id) {
-          selectedPostId = null;
-          document.getElementById("embed-wrap").replaceChildren();
-          document.getElementById("player-status").textContent = "投稿の登録を削除しました。";
-        }
-        renderPosts();
-      });
-      actions.append(play, remove);
-      card.append(title, link, actions);
+      if (post.source === "local") {
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "secondary";
+        remove.textContent = "削除";
+        remove.addEventListener("click", () => {
+          if (!confirm("この端末での投稿登録を削除しますか？")) return;
+          const all = loadPosts();
+          all[selectedAccount] = (all[selectedAccount] || []).filter(item => item.id !== post.id);
+          savePosts(all);
+          if (selectedPostId === post.id) {
+            selectedPostId = null;
+            document.getElementById("embed-wrap").replaceChildren();
+            document.getElementById("player-status").textContent = "投稿の登録を削除しました。";
+          }
+          renderPosts();
+        });
+        actions.append(remove);
+      }
+      actions.prepend(play);
+      card.append(title, source, link, actions);
       root.append(card);
     });
   }
@@ -329,6 +359,7 @@
     document.getElementById("player-status").textContent = "投稿を登録しました。";
   });
   render();
+  loadSharedPosts().then(renderPosts);
 </script>
 </body>
 </html>
