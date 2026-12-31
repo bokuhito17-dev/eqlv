@@ -86,7 +86,6 @@
   <p class="hint">このページはInstagramの公開投稿を公式の埋め込み表示で再生します。アカウントの投稿を自動収集する機能は、次の開発段階で公式APIの対応範囲を確認して追加します。</p>
 </main>
 
-<script async src="https://www.instagram.com/embed.js"></script>
 <script>
   const ACCOUNTS = [
     { id: "official", name: "＝LOVE公式", handle: "equal_love.official" },
@@ -101,6 +100,31 @@
     { id: "morohashi", name: "諸橋沙夏", handle: "morohashi_sana" },
     { id: "yamamoto", name: "山本杏奈", handle: "yamamoto_anna_" }
   ];
+  let instagramEmbedPromise = null;
+
+  function loadInstagramEmbedScript() {
+    if (window.instgrm?.Embeds?.process) return Promise.resolve();
+    if (instagramEmbedPromise) return instagramEmbedPromise;
+
+    instagramEmbedPromise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://www.instagram.com/embed.js";
+      script.async = true;
+      script.onload = () => {
+        if (window.instgrm?.Embeds?.process) resolve();
+        else reject(new Error("Instagramの埋め込み機能を初期化できませんでした。"));
+      };
+      script.onerror = () => reject(new Error("Instagramの埋め込みスクリプトを読み込めませんでした。"));
+      document.head.append(script);
+      window.setTimeout(() => reject(new Error("Instagramの読み込みがタイムアウトしました。")), 15000);
+    }).catch(error => {
+      instagramEmbedPromise = null;
+      throw error;
+    });
+
+    return instagramEmbedPromise;
+  }
+
   const STORAGE_KEY = "eqlvInstagramPostsV1";
   let selectedAccount = "official";
   let selectedPostId = null;
@@ -197,22 +221,51 @@
       root.append(card);
     });
   }
-  function playPost(post) {
+  async function playPost(post) {
     selectedPostId = post.id;
     const wrap = document.getElementById("embed-wrap");
-    wrap.innerHTML = "";
+    wrap.replaceChildren();
+
     const blockquote = document.createElement("blockquote");
     blockquote.className = "instagram-media";
     blockquote.setAttribute("data-instgrm-permalink", post.url);
     blockquote.setAttribute("data-instgrm-version", "14");
     blockquote.style.cssText = "background:#fff;border:0;border-radius:3px;margin:0 auto;max-width:540px;min-width:280px;padding:0;width:100%;";
     wrap.append(blockquote);
-    document.getElementById("player-status").textContent = "Instagramの埋め込みプレーヤーを読み込んでいます。";
-    if (window.instgrm && window.instgrm.Embeds) {
+
+    const status = document.getElementById("player-status");
+    status.textContent = "Instagramの埋め込み機能を読み込んでいます。";
+
+    try {
+      await loadInstagramEmbedScript();
+      if (selectedPostId !== post.id) return;
       window.instgrm.Embeds.process();
-    } else {
-      const script = document.querySelector('script[src="https://www.instagram.com/embed.js"]');
-      if (script) script.addEventListener("load", () => window.instgrm?.Embeds?.process(), { once: true });
+
+      status.textContent = "投稿を読み込んでいます。数秒お待ちください。";
+      window.setTimeout(() => {
+        if (selectedPostId !== post.id) return;
+        const iframe = wrap.querySelector("iframe");
+        if (iframe) {
+          status.textContent = "投稿を表示しました。動画内の再生ボタンを押してください。";
+        } else {
+          status.textContent = "埋め込みを表示できませんでした。投稿が公開されているか、埋め込みが許可されているか確認してください。";
+          const link = document.createElement("a");
+          link.href = post.url;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.textContent = "Instagramでこの投稿を開く";
+          wrap.append(link);
+        }
+      }, 12000);
+    } catch (error) {
+      if (selectedPostId !== post.id) return;
+      status.textContent = error.message + " ブラウザーの追跡防止機能やコンテンツブロッカーが原因の場合もあります。";
+      const link = document.createElement("a");
+      link.href = post.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "Instagramでこの投稿を開く";
+      wrap.append(link);
     }
   }
   function render() {
