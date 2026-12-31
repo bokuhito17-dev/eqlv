@@ -25,6 +25,9 @@
     .profile { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px; border:1px solid var(--line); border-radius:12px; background:#1b1b1b; margin-bottom:14px; }
     .profile strong { display:block; }
     .profile a { font-size:13px; white-space:nowrap; }
+    .profile-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+    .profile-frame { width:100%; max-width:540px; height:680px; border:0; border-radius:10px; background:#fff; }
+    @media(max-width:520px) { .profile-frame { height:620px; } }
     .register, .player-panel, .post-list { border:1px solid var(--line); border-radius:12px; background:#1b1b1b; padding:14px; margin:12px 0; }
     .register h2, .player-panel h2, .post-list h2 { font-size:16px; margin:0 0 10px; }
     .register p, .hint { color:var(--muted); font-size:13px; line-height:1.6; }
@@ -57,7 +60,10 @@
   <div class="accounts" id="accounts" aria-label="Instagramアカウント"></div>
   <section class="profile">
     <div><strong id="account-name">＝LOVE公式</strong><span class="hint" id="account-handle">@equal_love.official</span></div>
-    <a id="profile-link" href="https://www.instagram.com/equal_love.official/" target="_blank" rel="noopener noreferrer">Instagramプロフィール ↗</a>
+    <div class="profile-actions">
+      <button class="secondary" id="show-profile" type="button">プロフィールをページ内表示</button>
+      <a id="profile-link" href="https://www.instagram.com/equal_love.official/" target="_blank" rel="noopener noreferrer">Instagramプロフィール ↗</a>
+    </div>
   </section>
 
   <section class="player-panel">
@@ -130,6 +136,7 @@
   const STORAGE_KEY = "eqlvInstagramPostsV1";
   let selectedAccount = "official";
   let selectedPostId = null;
+  let currentDisplayMode = "empty";
 
   function loadPosts() {
     try {
@@ -252,7 +259,29 @@
       root.append(card);
     });
   }
+  function showProfileEmbed() {
+    selectedPostId = null;
+    currentDisplayMode = "profile";
+    if (embedObserver) { embedObserver.disconnect(); embedObserver = null; }
+    const account = currentAccount();
+    const wrap = document.getElementById("embed-wrap");
+    wrap.replaceChildren();
+    const frame = document.createElement("iframe");
+    frame.className = "profile-frame";
+    frame.title = account.name + "のInstagramプロフィール";
+    frame.src = "https://www.instagram.com/" + encodeURIComponent(account.handle) + "/embed/";
+    frame.loading = "lazy";
+    frame.referrerPolicy = "strict-origin-when-cross-origin";
+    wrap.append(frame);
+    document.getElementById("player-status").textContent = "プロフィールを読み込んでいます。表示されない場合はInstagram側の埋め込み制限やブラウザー設定をご確認ください。";
+    frame.addEventListener("load", () => {
+      if (currentDisplayMode === "profile" && currentAccount().id === account.id) {
+        document.getElementById("player-status").textContent = "プロフィールの読み込みが完了しました。投稿を選ぶと個別再生に切り替わります。";
+      }
+    }, { once: true });
+  }
   async function playPost(post) {
+    currentDisplayMode = "post";
     selectedPostId = post.id;
     if (embedObserver) {
       embedObserver.disconnect();
@@ -329,11 +358,13 @@
     document.getElementById("account-handle").textContent = "@" + account.handle;
     document.getElementById("profile-link").href = "https://www.instagram.com/" + account.handle + "/";
     if (embedObserver) { embedObserver.disconnect(); embedObserver = null; }
-    document.getElementById("embed-wrap").innerHTML = '<p class="empty">下の投稿一覧から動画を選択してください。</p>';
+    currentDisplayMode = "empty";
+    document.getElementById("embed-wrap").innerHTML = '<p class="empty">プロフィール表示ボタン、または下の投稿一覧から表示内容を選択してください。</p>';
     document.getElementById("player-status").textContent = "再生する投稿を選ぶと、ここに表示されます。";
     renderAccounts();
     renderPosts();
   }
+  document.getElementById("show-profile").addEventListener("click", showProfileEmbed);
   document.getElementById("register-form").addEventListener("submit", event => {
     event.preventDefault();
     const url = extractInstagramPostUrl(document.getElementById("post-url").value);
