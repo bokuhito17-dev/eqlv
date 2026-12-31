@@ -101,6 +101,7 @@
     { id: "yamamoto", name: "山本杏奈", handle: "yamamoto_anna_" }
   ];
   let instagramEmbedPromise = null;
+  let embedObserver = null;
 
   function loadInstagramEmbedScript() {
     if (window.instgrm?.Embeds?.process) return Promise.resolve();
@@ -223,6 +224,10 @@
   }
   async function playPost(post) {
     selectedPostId = post.id;
+    if (embedObserver) {
+      embedObserver.disconnect();
+      embedObserver = null;
+    }
     const wrap = document.getElementById("embed-wrap");
     wrap.replaceChildren();
 
@@ -236,19 +241,35 @@
     const status = document.getElementById("player-status");
     status.textContent = "Instagramの埋め込み機能を読み込んでいます。";
 
+    // Instagramは非同期でblockquoteをiframeに置き換えるため、
+    // SafariでもDOMの変化を監視して表示状態を更新する。
+    const markEmbedded = () => {
+      if (selectedPostId !== post.id) return;
+      if (wrap.querySelector("iframe")) {
+        status.textContent = "投稿を表示しました。動画内の再生ボタンを押してください。";
+        if (embedObserver) {
+          embedObserver.disconnect();
+          embedObserver = null;
+        }
+        return true;
+      }
+      return false;
+    };
+
+    embedObserver = new MutationObserver(() => markEmbedded());
+    embedObserver.observe(wrap, { childList: true, subtree: true });
+
     try {
       await loadInstagramEmbedScript();
       if (selectedPostId !== post.id) return;
       window.instgrm.Embeds.process();
-
       status.textContent = "投稿を読み込んでいます。数秒お待ちください。";
+      markEmbedded();
+
       window.setTimeout(() => {
-        if (selectedPostId !== post.id) return;
-        const iframe = wrap.querySelector("iframe");
-        if (iframe) {
-          status.textContent = "投稿を表示しました。動画内の再生ボタンを押してください。";
-        } else {
-          status.textContent = "埋め込みを表示できませんでした。投稿が公開されているか、埋め込みが許可されているか確認してください。";
+        if (selectedPostId !== post.id || markEmbedded()) return;
+        status.textContent = "埋め込みの読み込みに時間がかかっています。Instagramで直接開くこともできます。";
+        if (!wrap.querySelector("a")) {
           const link = document.createElement("a");
           link.href = post.url;
           link.target = "_blank";
@@ -256,9 +277,13 @@
           link.textContent = "Instagramでこの投稿を開く";
           wrap.append(link);
         }
-      }, 12000);
+      }, 30000);
     } catch (error) {
       if (selectedPostId !== post.id) return;
+      if (embedObserver) {
+        embedObserver.disconnect();
+        embedObserver = null;
+      }
       status.textContent = error.message + " ブラウザーの追跡防止機能やコンテンツブロッカーが原因の場合もあります。";
       const link = document.createElement("a");
       link.href = post.url;
@@ -273,6 +298,7 @@
     document.getElementById("account-name").textContent = account.name;
     document.getElementById("account-handle").textContent = "@" + account.handle;
     document.getElementById("profile-link").href = "https://www.instagram.com/" + account.handle + "/";
+    if (embedObserver) { embedObserver.disconnect(); embedObserver = null; }
     document.getElementById("embed-wrap").innerHTML = '<p class="empty">下の投稿一覧から動画を選択してください。</p>';
     document.getElementById("player-status").textContent = "再生する投稿を選ぶと、ここに表示されます。";
     renderAccounts();
